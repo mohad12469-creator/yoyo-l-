@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Particle Rose - 95,000 Particles</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #030306;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let width, height;
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// إعداد 95,000 جسيم مقسمة مثل الكود الأصلي تماماً
+const PETALS_COUNT = 52000;
+const STEM_COUNT = 9000;
+const LEAVES_COUNT = 17500;
+const AMBIENT_COUNT = 16500; // تكملة الـ 95,000 نقطة (توهج ودوامة)
+
+const particles = [];
+
+// 1. توليد البتلات بنفس معادلة Paul Nylander الظاهرة في الصورة
+for (let i = 0; i < PETALS_COUNT; i++) {
+    const u = Math.random();
+    const v = Math.random();
+    const th = u * 20 * Math.PI;
+    const r = Math.sqrt(v);
+    
+    const phi = (Math.PI / 2) * Math.exp(-th / (8 * Math.PI));
+    const mod = (3.6 * th) % (2 * Math.PI);
+    const X = 1 - 0.5 * Math.pow((5 / 4) * (1 - mod / Math.PI), 2);
+    
+    const y_surf = 1.95653 * Math.pow(r, 2) * Math.pow(1.27689 * r - 1, 2) * Math.sin(phi);
+    const r_surf = X * (r * Math.sin(phi) + y_surf * Math.cos(phi));
+    
+    const scale = 135;
+    const px = r_surf * Math.sin(th) * scale;
+    const pz = r_surf * Math.cos(th) * scale;
+    const py = -(X * (r * Math.cos(phi) - y_surf * Math.sin(phi)) * scale) - 45;
+
+    // تدرج الأحمر والوردي العميق
+    const shade = 0.5 + 0.5 * r;
+    const red = Math.floor(160 + 95 * shade);
+    const green = Math.floor(8 + 20 * (1 - r));
+    const blue = Math.floor(15 + 30 * (1 - r));
+
+    particles.push({
+        tx: px, ty: py, tz: pz,
+        sx: (Math.random() - 0.5) * 800,
+        sy: (Math.random() - 0.5) * 800,
+        sz: (Math.random() - 0.5) * 800,
+        color: `rgba(${red}, ${green}, ${blue}, 0.45)`,
+        type: 'rose'
+    });
+}
+
+// 2. توليد الساق (9,000 جسيم)
+for (let i = 0; i < STEM_COUNT; i++) {
+    const h = Math.random(); // من 0 إلى 1
+    const angle = Math.random() * 2 * Math.PI;
+    const radius = 6 + Math.random() * 4;
+    
+    const py = -15 + h * 230;
+    const curveX = Math.sin(h * Math.PI) * 10; // انحناء خفيف طبيعي للساق
+    const px = curveX + Math.cos(angle) * radius;
+    const pz = Math.sin(angle) * radius;
+
+    const green = Math.floor(120 + Math.random() * 110);
+    particles.push({
+        tx: px, ty: py, tz: pz,
+        sx: (Math.random() - 0.5) * 800,
+        sy: (Math.random() - 0.5) * 800,
+        sz: (Math.random() - 0.5) * 800,
+        color: `rgba(25, ${green}, 35, 0.45)`,
+        type: 'rose'
+    });
+}
+
+// 3. توليد الأوراق الجانبية (17,500 جسيم)
+for (let i = 0; i < LEAVES_COUNT; i++) {
+    const isRight = i % 2 === 0;
+    const side = isRight ? 1 : -1;
+    const u = Math.random();
+    const v = (Math.random() - 0.5) * 2;
+    
+    // شكل الورقة المسنن
+    const leafLen = 95;
+    const leafWidth = 38 * Math.sin(u * Math.PI) * (1 - 0.2 * Math.abs(v));
+    
+    const lx = side * (10 + u * leafLen);
+    const ly = (isRight ? 65 : 95) - u * 35 + Math.pow(u, 2) * 25;
+    const lz = v * leafWidth;
+
+    const green = Math.floor(140 + u * 100);
+    particles.push({
+        tx: lx, ty: ly, tz: lz,
+        sx: (Math.random() - 0.5) * 800,
+        sy: (Math.random() - 0.5) * 800,
+        sz: (Math.random() - 0.5) * 800,
+        color: `rgba(30, ${green}, 40, 0.45)`,
+        type: 'rose'
+    });
+}
+
+// 4. الدوامة الخضراء المضيئة والغبار المحيط (16,500 جسيم)
+for (let i = 0; i < AMBIENT_COUNT; i++) {
+    const isHelix = i < 4500;
+    if (isHelix) {
+        const t = i / 4500;
+        const angle = t * Math.PI * 5;
+        const rad = 35 + Math.sin(t * Math.PI) * 75;
+        particles.push({
+            tx: Math.cos(angle) * rad,
+            ty: -120 + t * 320,
+            tz: Math.sin(angle) * rad,
+            color: `rgba(80, 255, 110, 0.65)`,
+            type: 'helix',
+            phase: t * Math.PI * 2
+        });
+    } else {
+        particles.push({
+            tx: (Math.random() - 0.5) * 650,
+            ty: (Math.random() - 0.5) * 650,
+            tz: (Math.random() - 0.5) * 650,
+            color: `rgba(180, 60, 80, 0.2)`,
+            type: 'dust'
+        });
+    }
+}
+
+// دالة تجميع الجسيمات بسلاسة (مثل bloom.assemble(ease(t/2.4)))
+function easeOutCubic(x) {
+    return 1 - Math.pow(1 - x, 3);
+}
+
+let startTime = performance.now();
+
+function animate(now) {
+    const elapsed = (now - startTime) / 1000;
+    const assembleProgress = easeOutCubic(Math.min(elapsed / 2.4, 1));
+    const yaw = elapsed * 0.6; // نفس سرعة الدوران في الكود: yaw = t * 0.6
+
+    // مسح الشاشة مع خلفية داكنة
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#030306';
+    ctx.fillRect(0, 0, width, height);
+
+    // تفعيل وضع التوهج الضوئي (مثل GaussianBlur glow)
+    ctx.globalCompositeOperation = 'lighter';
+
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const fov = 550;
+    const viewerDist = 520;
+    const scaleFactor = Math.min(width, height) / 650;
+
+    for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        let x, y, z;
+
+        if (p.type === 'rose') {
+            x = p.sx + (p.tx - p.sx) * assembleProgress;
+            y = p.sy + (p.ty - p.sy) * assembleProgress;
+            z = p.sz + (p.tz - p.sz) * assembleProgress;
+        } else if (p.type === 'helix') {
+            const swirl = elapsed * 2.5 + p.phase;
+            x = p.tx * Math.cos(0.3) - p.tz * Math.sin(0.3);
+            z = p.tx * Math.sin(0.3) + p.tz * Math.cos(0.3);
+            y = p.ty + Math.sin(swirl) * 8;
+        } else {
+            x = p.tx;
+            y = p.ty;
+            z = p.tz;
+        }
+
+        // الدوران ثلاثي الأبعاد حول المحور الرأسي
+        const rx = x * cosY - z * sinY;
+        const rz = x * sinY + z * cosY;
+        const ry = y;
+
+        // الإسقاط ثنائي الأبعاد على الشاشة
+        const factor = (fov / (viewerDist + rz)) * scaleFactor;
+        if (factor > 0) {
+            const screenX = rx * factor + width / 2;
+            const screenY = ry * factor + height / 2 - 15;
+
+            if (screenX >= 0 && screenX <= width && screenY >= 0 && screenY <= height) {
+                ctx.fillStyle = p.color;
+                const size = p.type === 'helix' ? 1.8 : 1.35;
+                ctx.fillRect(screenX, screenY, size, size);
+            }
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
